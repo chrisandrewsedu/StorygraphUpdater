@@ -9,6 +9,7 @@ import {
   parseEditionCard,
   chooseAudioEdition,
   pickNewEntry,
+  formatHoursMinutes,
   parseBookPageFormat,
   starsDecimalValue,
   serializeMethods,
@@ -373,5 +374,17 @@ describe('sortByDurationMatch', () => {
     const c = edition({ bookUrl: 'c', info: 'Language: Spanish' });
     const d = edition({ bookUrl: 'd', info: '3h 26m • audio • 2018' });
     expect(sortByDurationMatch([a, c, d, b], 201).map((e) => e.bookUrl)).toEqual(['b', 'd', 'a', 'c']);
+  });
+});
+
+describe('formatHoursMinutes', () => {
+  it('formats minutes as the create form\'s HH:MM', () => {
+    expect(formatHoursMinutes(29)).toBe('00:29');
+    expect(formatHoursMinutes(95)).toBe('01:35');
+    expect(formatHoursMinutes(643)).toBe('10:43');
+  });
+  it('rounds and never goes below 00:01 (StoryGraph rejects an empty value)', () => {
+    expect(formatHoursMinutes(0)).toBe('00:01');
+    expect(formatHoursMinutes(16.6)).toBe('00:17');
   });
 });
