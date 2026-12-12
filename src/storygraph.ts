@@ -226,6 +226,16 @@ export function starsDecimalValue(fraction: 0 | 25 | 50 | 75): string {
 }
 
 /** The id of an entry on `date` that exists in `after` but not in `before`, or null. */
+/**
+ * Minutes as the create form's HH:MM `progress_minutes` value. Since 2026-12 StoryGraph
+ * answers 500 and creates no entry when this is empty on a book with no minute
+ * entries yet, so never send less than 00:01.
+ */
+export function formatHoursMinutes(minutes: number): string {
+  const m = Math.max(1, Math.round(minutes));
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
 export function pickNewEntry(
   before: StoryGraphJournalEntry[],
   after: StoryGraphJournalEntry[],
@@ -1269,12 +1279,17 @@ export async function createStoryGraph(dataDir: string): Promise<StoryGraph> {
         await page.select(`${F} select[name="progress_update_date[day]"]`, day).catch(() => null);
         await page.select(`${F} select[name="progress_update_date[month]"]`, month).catch(() => null);
         await page.select(`${F} select[name="progress_update_date[year]"]`, year).catch(() => null);
-        await page.evaluate((sel: string) => {
+        // Set the minutes input's value directly (not by typing, which is the flaky
+        // part). An empty value makes StoryGraph answer 500 and create nothing on a book
+        // with no minute entries yet. Step 2 still sets the exact minutes.
+        await page.evaluate((sel: string, hhmm: string) => {
           const form = document.querySelector(sel) as HTMLFormElement | null;
           if (!form) return;
+          const minutes = form.querySelector('input[name="progress_minutes"]') as HTMLInputElement | null;
+          if (minutes) minutes.value = hhmm;
           form.noValidate = true; // the "href" link field is spuriously required
           form.requestSubmit((form.querySelector('button[type="submit"]') as HTMLButtonElement | null) ?? undefined);
-        }, F);
+        }, F, formatHoursMinutes(progress.totalMinutes));
         await page
           .waitForFunction(() => !location.pathname.includes('/progress-update'), { timeout: 12000 })
           .catch(() => null);
